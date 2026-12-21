@@ -31,6 +31,7 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -51,7 +52,9 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.content.FileProvider
 import io.github.muntashirakon.adb.AdbPairingRequiredException
+import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -124,6 +127,55 @@ private fun RemoteApp() {
     }
   }
 
+  /** Connects to the TV, finding the port over the network when it isn't known. */
+  suspend fun connectTo(host: String, knownPort: Int?): String {
+    var port = knownPort
+    if (port == null) {
+      say("Leter etter TV-en på nettverket …")
+      port = findConnectPort(context, host)
+        ?: error("Fant ikke porten. Ta bilde av Trådløs feilsøking-skjermen (der IP-adresse og port står øverst).")
+    }
+    connectPort = port.toString()
+    prefs.edit().putString("ip", host).putString("port", connectPort).apply()
+    withContext(Dispatchers.IO) {
+      if (adb.isConnected) adb.disconnect()
+      adb.connect(host, port)
+    }
+    return if (adb.isConnected) "Tilkoblet $host:$port." else "Fikk ikke koblet til."
+  }
+
+  // Photo of the TV screen → read IP, port and code → pair and/or connect by itself.
+  val photoUri = remember {
+    val dir = File(context.cacheDir, "photos").apply { mkdirs() }
+    FileProvider.getUriForFile(context, context.packageName + ".photos", File(dir, "tv.jpg"))
+  }
+  val takePhoto = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { ok ->
+    if (!ok) return@rememberLauncherForActivityResult
+    run("Leser bildet") {
+      val info = readTvScreen(context, photoUri)
+      if (info.ip == null) error("Fant ingen IP-adresse i bildet. Prøv igjen litt nærmere skjermen.")
+      ip = info.ip
+      say("Fant ${info.ip}:${info.port ?: "?"}" + (info.code?.let { " og kode $it" } ?: ""))
+      if (info.code != null && info.port != null) {
+        pairPort = info.port.toString()
+        code = info.code
+        prefs.edit().putString("ip", info.ip).apply()
+        say("Parer …")
+        val paired = withContext(Dispatchers.IO) { adb.pair(info.ip, info.port, info.code) }
+        if (!paired) error("Paringen feilet. Ta et nytt bilde, koden kan ha byttet.")
+        say("Paret! Gå tilbake til Trådløs feilsøking på TV-en.")
+        connectTo(info.ip, null)
+      } else {
+        connectTo(info.ip, info.port)
+      }
+    }
+  }
+
+  // Reconnect by itself when the app opens, if this TV has been paired before.
+  LaunchedEffect(Unit) {
+    if (ip.isNotBlank()) run("Kobler til $ip igjen") { connectTo(ip, null) }
+  }
+
   fun requireConnection(): Boolean {
     if (!connected) say("Koble til TV-en først.")
     return connected
@@ -156,6 +208,11 @@ private fun RemoteApp() {
       style = vt(24.sp, if (connected) Green else Muted),
     )
 
+    KButton("📷 TA BILDE AV TV-SKJERMEN", busy, primary = true, height = 64.dp) {
+      takePhoto.launch(photoUri)
+    }
+    Hint("Ta bilde av «Koble til enhet med kode» første gang, eller av Trådløs feilsøking-skjermen senere. Appen leser IP, port og kode og kobler til selv.")
+
     Heading("1 · PAR MED TV-EN (FØRSTE GANG)")
     Hint("TV: Innstillinger → System → Utvikleralternativer → Trådløs feilsøking → Koble til enhet med kode.")
     Field("IP-adresse til TV-en", ip, KeyboardType.Uri) { ip = it.trim() }
@@ -172,18 +229,12 @@ private fun RemoteApp() {
     }
 
     Heading("2 · KOBLE TIL")
-    Hint("Bruk porten som står øverst under Trådløs feilsøking (ikke paringsporten).")
+    Hint("La porten stå tom, så finner appen den selv. Ellers: porten øverst under Trådløs feilsøking.")
     Field("Port", connectPort, KeyboardType.Number) { connectPort = it.trim() }
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
       KButton("KOBLE TIL", busy, primary = true, modifier = Modifier.weight(1f)) {
         prefs.edit().putString("ip", ip).putString("port", connectPort).apply()
-        run("Kobler til $ip:$connectPort") {
-          withContext(Dispatchers.IO) {
-            if (adb.isConnected) adb.disconnect()
-            adb.connect(ip, connectPort.toInt())
-          }
-          if (adb.isConnected) "Tilkoblet." else "Fikk ikke koblet til."
-        }
+        run("Kobler til $ip") { connectTo(ip, connectPort.toIntOrNull()) }
       }
       KButton("KOBLE FRA", busy, modifier = Modifier.weight(1f)) {
         run("Kobler fra") { withContext(Dispatchers.IO) { adb.disconnect() }; "Frakoblet." }

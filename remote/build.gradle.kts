@@ -71,4 +71,5 @@ dependencies {
   implementation(libs.bcprov)
   implementation(libs.bcpkix)
   implementation(libs.conscrypt.android)
+  implementation(libs.mlkit.text)
 }
