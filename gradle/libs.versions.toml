@@ -11,7 +11,7 @@ media3 = "1.5.1"
 bouncycastle = "1.80"
 conscrypt = "2.5.2"
 annotation = "1.9.1"
-mlkitText = "16.0.1"
+mlkitText = "19.0.1"
 
 [libraries]
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
@@ -29,7 +29,7 @@ bcprov = { group = "org.bouncycastle", name = "bcprov-jdk15to18", version.ref = 
 bcpkix = { group = "org.bouncycastle", name = "bcpkix-jdk15to18", version.ref = "bouncycastle" }
 conscrypt-android = { group = "org.conscrypt", name = "conscrypt-android", version.ref = "conscrypt" }
 androidx-annotation = { group = "androidx.annotation", name = "annotation", version.ref = "annotation" }
-mlkit-text = { group = "com.google.mlkit", name = "text-recognition", version.ref = "mlkitText" }
+mlkit-text = { group = "com.google.android.gms", name = "play-services-mlkit-text-recognition", version.ref = "mlkitText" }
 media3-ui = { group = "androidx.media3", name = "media3-ui", version.ref = "media3" }
 
 [plugins]
