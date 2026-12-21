@@ -225,6 +225,9 @@ fun SettingsScreen(state: AppState, onBack: () -> Unit, onPreviewIntro: () -> Un
           }
         }
         Txt("Værdata fra MET Norway (api.met.no)", Kp.vt(20.sp, Kp.Muted))
+
+        Heading("OPPDATERINGER")
+        UpdatePanel(state, prefs.accent)
       }
     }
     FooterHint("▲ ▼ ◀ ▶ VELG   OK ENDRE   ◀ TILBAKE")

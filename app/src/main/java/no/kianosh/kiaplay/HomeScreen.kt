@@ -176,7 +176,8 @@ fun HomeScreen(state: AppState, onOpen: (MediaItem) -> Unit, onTab: (Tab) -> Uni
       Spacer(Modifier.weight(1f))
       FooterHint(
         "◀ ▶ ▲ ▼ NAVIGER   OK ÅPNE   ☰ MENY",
-        if (prefs.loggedIn) "● ${state.status}" else "",
+        state.update?.let { "★ NY VERSJON ${it.versionName} · OPPDATER I INNSTILLINGER" }
+          ?: if (prefs.loggedIn) "● ${state.status}" else "",
       )
     }
   }

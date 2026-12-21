@@ -67,6 +67,9 @@ jobs:
           name: kiaplay-${{ env.VERSION_NAME }}
           path: kiaplay.apk
 
+      - name: Release notes from the latest commit
+        run: git log -1 --pretty=%B > release-notes.txt
+
       - name: Publish release
         if: env.KEYSTORE_PATH != ''
         uses: softprops/action-gh-release@v2
@@ -74,4 +77,4 @@ jobs:
           tag_name: v${{ env.VERSION_NAME }}
           name: Kiaplay ${{ env.VERSION_NAME }}
           files: kiaplay.apk
-          generate_release_notes: true
+          body_path: release-notes.txt

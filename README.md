@@ -24,7 +24,7 @@ A retro, 80s-style home screen for **Chromecast with Google TV**. Black backgrou
 
    To undo it, run the same commands with `pm enable` instead.
 3. Open **Innstillinger** in Kiaplay and log in to Jellyfin (address like `192.168.1.20:8096`).
-4. Add the repo to **Obtainium** to get updates.
+4. Updates: open **Innstillinger → Oppdateringer** and press *Oppdater*. Kiaplay downloads the newest release from GitHub and installs it (the first time, allow Kiaplay to install apps). It also checks by itself every six hours and shows a notice on the home screen. Obtainium still works if you prefer it.
 
 ## Playback
 

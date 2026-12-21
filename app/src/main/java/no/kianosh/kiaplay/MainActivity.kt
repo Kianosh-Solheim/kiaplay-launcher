@@ -119,6 +119,12 @@ fun KiaplayApp(state: AppState, introAtStart: Boolean, screenOnTick: Int, homeTi
     launch { state.refreshApps(context) }
     launch {
       while (true) {
+        if (prefs.autoUpdate) state.checkForUpdate(context)
+        delay(6 * 60 * 60 * 1000L)
+      }
+    }
+    launch {
+      while (true) {
         state.refreshWeather()
         delay(30 * 60 * 1000L)
       }
