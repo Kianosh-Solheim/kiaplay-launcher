@@ -226,6 +226,9 @@ fun SettingsScreen(state: AppState, onBack: () -> Unit, onPreviewIntro: () -> Un
         }
         Txt("Værdata fra MET Norway (api.met.no)", Kp.vt(20.sp, Kp.Muted))
 
+        Heading("STARTSKJERM")
+        HomeScreenPanel(prefs.accent)
+
         Heading("OPPDATERINGER")
         UpdatePanel(state, prefs.accent)
       }
