@@ -59,7 +59,7 @@ object Updater {
       val tag = json.getString("tag_name").removePrefix("v")
       val assets = json.getJSONArray("assets")
       val apk = (0 until assets.length()).map { assets.getJSONObject(it) }
-        .firstOrNull { it.getString("name").endsWith(".apk") } ?: return@runCatching null
+        .firstOrNull { it.getString("name") == "kiaplay.apk" } ?: return@runCatching null
       ReleaseInfo(
         // Tags are 0.1.<build number>, and the build number is also the app's version code.
         versionCode = tag.substringAfterLast('.').toIntOrNull() ?: 0,

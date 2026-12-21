@@ -25,3 +25,4 @@ dependencyResolutionManagement {
 rootProject.name = "kiaplay-launcher"
 
 include(":app")
+include(":remote")

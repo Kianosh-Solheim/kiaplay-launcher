@@ -26,6 +26,17 @@ A retro, 80s-style home screen for **Chromecast with Google TV**. Black backgrou
 3. Open **Innstillinger** in Kiaplay and log in to Jellyfin (address like `192.168.1.20:8096`).
 4. Updates: open **Innstillinger → Oppdateringer** and press *Oppdater*. Kiaplay downloads the newest release from GitHub and installs it (the first time, allow Kiaplay to install apps). It also checks by itself every six hours and shows a notice on the home screen. Obtainium still works if you prefer it.
 
+## Kiaplay ADB (phone app)
+
+`kiaplay-adb.apk` in each release is a small Android app for your phone that talks to the Chromecast over Wi‑Fi (Wireless debugging), so you don't need a PC:
+
+1. On the TV: Settings → System → About → tap *Android TV OS build* 7 times. Then Settings → System → Developer options → **Wireless debugging** on → *Pair device with pairing code*.
+2. In Kiaplay ADB: enter the TV's IP, the pairing port and the six-digit code → **PAR** (first time only).
+3. Enter the port shown at the top of the Wireless debugging screen → **KOBLE TIL**.
+4. Use the buttons: make Kiaplay the home screen, go back to Google TV, install the newest Kiaplay, install any APK from the phone, start Kiaplay, or run your own `adb shell` command.
+
+The ADB code is vendored from [libadb-android](https://github.com/MuntashirAkon/libadb-android) (Apache-2.0) and [spake2-java](https://github.com/MuntashirAkon/spake2-java) (LGPL-3.0); their licences are in `remote/third_party/`.
+
 ## Playback
 
 Kiaplay has its own player. It plays straight from Jellyfin, resumes where you left off, and reports progress back, so "keep watching" and watched status stay right in Jellyfin and its other apps. Files the TV can't decode are transcoded by the server automatically. Series play on into the next episode, and albums play as a queue.

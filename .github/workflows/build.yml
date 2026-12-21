@@ -60,12 +60,15 @@ jobs:
       - name: Collect APK
         run: |
           cp app/build/outputs/apk/release/app-release.apk kiaplay.apk
-          ls -l kiaplay.apk
+          cp remote/build/outputs/apk/release/remote-release.apk kiaplay-adb.apk
+          ls -l kiaplay.apk kiaplay-adb.apk
 
       - uses: actions/upload-artifact@v4
         with:
           name: kiaplay-${{ env.VERSION_NAME }}
-          path: kiaplay.apk
+          path: |
+            kiaplay.apk
+            kiaplay-adb.apk
 
       - name: Release notes from the latest commit
         run: git log -1 --pretty=%B > release-notes.txt
@@ -76,5 +79,7 @@ jobs:
         with:
           tag_name: v${{ env.VERSION_NAME }}
           name: Kiaplay ${{ env.VERSION_NAME }}
-          files: kiaplay.apk
+          files: |
+            kiaplay.apk
+            kiaplay-adb.apk
           body_path: release-notes.txt
