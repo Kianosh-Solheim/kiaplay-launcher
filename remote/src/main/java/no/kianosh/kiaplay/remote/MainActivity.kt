@@ -55,7 +55,10 @@ import androidx.compose.ui.unit.sp
 import androidx.core.content.FileProvider
 import io.github.muntashirakon.adb.AdbPairingRequiredException
 import java.io.File
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
@@ -106,11 +109,18 @@ private fun RemoteApp() {
 
   fun say(line: String) { log = (line + "\n" + log).take(6000) }
 
+  var job by remember { mutableStateOf<Job?>(null) }
+  var doing by remember { mutableStateOf("") }
+
   fun run(label: String, block: suspend () -> String) {
-    if (busy) return
+    if (busy) {
+      say("Vent, holder på: $doing. Trykk AVBRYT hvis det står fast.")
+      return
+    }
     busy = true
+    doing = label
     say("› $label")
-    scope.launch {
+    job = scope.launch {
       val result = runCatching { block() }
       result.onSuccess { if (it.isNotBlank()) say(it) }
       result.onFailure { e ->
@@ -123,24 +133,34 @@ private fun RemoteApp() {
       }
       connected = runCatching { adb.isConnected }.getOrDefault(false)
       busy = false
+      doing = ""
       progress = 0f
     }
   }
 
+  fun cancel() {
+    job?.cancel()
+    busy = false
+    doing = ""
+    progress = 0f
+    connected = runCatching { adb.isConnected }.getOrDefault(false)
+    say("Avbrutt.")
+  }
+
   /** Connects to the TV, finding the port over the network when it isn't known. */
+  suspend fun findPort(host: String): Int {
+    say("Leter etter TV-en på nettverket …")
+    return findConnectPort(context, host)
+      ?: error("Fant ikke porten. Ta bilde av Trådløs feilsøking-skjermen (der IP-adresse og port står øverst).")
+  }
+
   suspend fun connectTo(host: String, knownPort: Int?): String {
-    var port = knownPort
-    if (port == null) {
-      say("Leter etter TV-en på nettverket …")
-      port = findConnectPort(context, host)
-        ?: error("Fant ikke porten. Ta bilde av Trådløs feilsøking-skjermen (der IP-adresse og port står øverst).")
-    }
+    val port: Int = knownPort ?: findPort(host)
     connectPort = port.toString()
     prefs.edit().putString("ip", host).putString("port", connectPort).apply()
-    withContext(Dispatchers.IO) {
-      if (adb.isConnected) adb.disconnect()
-      adb.connect(host, port)
-    }
+    withContext(Dispatchers.IO) { if (adb.isConnected) adb.disconnect() }
+    // Never wait forever on the TV.
+    blocking(15_000, "koble til") { adb.connect(host, port) }
     return if (adb.isConnected) "Tilkoblet $host:$port." else "Fikk ikke koblet til."
   }
 
@@ -156,12 +176,14 @@ private fun RemoteApp() {
       if (info.ip == null) error("Fant ingen IP-adresse i bildet. Prøv igjen litt nærmere skjermen.")
       ip = info.ip
       say("Fant ${info.ip}:${info.port ?: "?"}" + (info.code?.let { " og kode $it" } ?: ""))
-      if (info.code != null && info.port != null) {
+      if (info.code != null && info.port != null && connected) {
+        "Allerede paret og tilkoblet. Du trenger ikke pare igjen."
+      } else if (info.code != null && info.port != null) {
         pairPort = info.port.toString()
         code = info.code
         prefs.edit().putString("ip", info.ip).apply()
         say("Parer …")
-        val paired = withContext(Dispatchers.IO) { adb.pair(info.ip, info.port, info.code) }
+        val paired = blocking(20_000, "pare") { adb.pair(info.ip, info.port, info.code) }
         if (!paired) error("Paringen feilet. Ta et nytt bilde, koden kan ha byttet.")
         say("Paret! Gå tilbake til Trådløs feilsøking på TV-en.")
         connectTo(info.ip, null)
@@ -207,6 +229,12 @@ private fun RemoteApp() {
       if (connected) "● Tilkoblet $ip" else "○ Ikke tilkoblet",
       style = vt(24.sp, if (connected) Green else Muted),
     )
+    if (busy) {
+      Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        BasicText("⏳ $doing …", Modifier.weight(1f), style = vt(22.sp, Mustard))
+        KButton("AVBRYT", false, modifier = Modifier.width(110.dp), height = 44.dp) { cancel() }
+      }
+    }
 
     KButton("📷 TA BILDE AV TV-SKJERMEN", busy, primary = true, height = 64.dp) {
       takePhoto.launch(photoUri)
@@ -222,8 +250,12 @@ private fun RemoteApp() {
     }
     KButton("PAR", busy) {
       prefs.edit().putString("ip", ip).apply()
+      if (connected) {
+        say("Allerede paret og tilkoblet. Du trenger ikke pare igjen.")
+        return@KButton
+      }
       run("Parer med $ip:$pairPort") {
-        val ok = withContext(Dispatchers.IO) { adb.pair(ip, pairPort.toInt(), code) }
+        val ok = blocking(20_000, "pare") { adb.pair(ip, pairPort.toInt(), code) }
         if (ok) "Paret! Koble til med porten som står øverst under Trådløs feilsøking." else "Paringen feilet. Sjekk koden og porten."
       }
     }
@@ -366,9 +398,21 @@ private fun KButton(
       .clip(RoundedCornerShape(3.dp))
       .background(if (primary) Red else Black)
       .border(2.dp, if (primary) Red else Border, RoundedCornerShape(3.dp))
-      .clickable(enabled = !busy, onClick = onClick),
+      .clickable(onClick = onClick),
     contentAlignment = Alignment.Center,
   ) {
     BasicText(text, style = anton(18.sp, if (busy) Muted else Cream))
   }
+}
+
+/**
+ * Runs a blocking ADB call on its own thread and gives up after [timeoutMs], so a TV that
+ * stops answering (for example a closed pairing window) can't freeze the app.
+ */
+suspend fun <T> blocking(timeoutMs: Long, what: String, block: () -> T): T {
+  val result = CompletableDeferred<Result<T>>()
+  Thread({ result.complete(runCatching(block)) }, "adb-$what").apply { isDaemon = true }.start()
+  val r = withTimeoutOrNull(timeoutMs) { result.await() }
+    ?: error("TV-en svarte ikke (prøvde å $what i ${timeoutMs / 1000} s).")
+  return r.getOrThrow()
 }

@@ -70,7 +70,7 @@ class AdbManager private constructor(context: Context) : AbsAdbConnectionManager
 }
 
 /** Runs a shell command on the TV and returns everything it printed. */
-suspend fun AdbManager.shell(command: String): String = withContext(Dispatchers.IO) {
+suspend fun AdbManager.shell(command: String): String = blocking(30_000, "kjøre kommandoen") {
   openStream("shell:$command").use { stream ->
     stream.openInputStream().bufferedReader().use { it.readText() }.trimEnd()
   }
